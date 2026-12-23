@@ -1,0 +1,369 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>金融计算器</title>
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="金融计算器">
+<meta name="theme-color" content="#fdf6ec">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'%3E%3Crect width='100' height='100' rx='22' fill='%237fb5a3'/%3E%3Ctext x='50' y='68' font-size='52' text-anchor='middle' fill='white' font-family='sans-serif' font-weight='bold'%3E%24%3C/text%3E%3C/svg%3E">
+<style>
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  body {
+    margin: 0; padding: 16px 14px calc(20px + env(safe-area-inset-bottom));
+    font-family: -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif;
+    background: #fdf6ec; color: #3d3833;
+    max-width: 480px; margin-left: auto; margin-right: auto;
+  }
+  h1 { font-size: 20px; margin: 4px 2px 12px; }
+  h1 small { font-size: 12px; color: #9a8f83; font-weight: normal; margin-left: 6px; }
+  .display {
+    background: #fffdf8; border: 1px solid #ead9c2; border-radius: 18px;
+    padding: 14px 16px 12px; box-shadow: 0 2px 10px rgba(160,120,60,.08);
+  }
+  #status { font-size: 13px; color: #8a7d6d; min-height: 18px; line-height: 1.45; }
+  #screen {
+    font-size: 40px; font-weight: 600; text-align: right; line-height: 1.2;
+    word-break: break-all; min-height: 48px; font-variant-numeric: tabular-nums;
+  }
+  #absHint { font-size: 13px; color: #b0764a; text-align: right; min-height: 17px; }
+  .regs { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 10px; }
+  .reg {
+    background: #f3ead9; border-radius: 10px; padding: 6px 2px; text-align: center;
+    font-size: 11px; color: #8a7d6d; line-height: 1.35;
+  }
+  .reg b { display: block; font-size: 13px; color: #3d3833; font-variant-numeric: tabular-nums;
+           white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .reg.filled { background: #dcebe4; }
+  .row { display: grid; gap: 8px; margin-top: 8px; }
+  .row5 { grid-template-columns: repeat(5, 1fr); }
+  .row4 { grid-template-columns: repeat(4, 1fr); }
+  button {
+    border: none; border-radius: 14px; padding: 0; height: 56px;
+    font-size: 18px; font-family: inherit; cursor: pointer;
+    background: #ffffff; color: #3d3833; box-shadow: 0 1px 4px rgba(160,120,60,.12);
+    touch-action: manipulation; user-select: none; -webkit-user-select: none;
+  }
+  button:active { transform: scale(.96); }
+  button small { display: block; font-size: 10px; color: #9a8f83; margin-top: 1px; }
+  .tvm { background: #7fb5a3; color: #fff; font-weight: 700; font-size: 16px; }
+  .tvm small { color: #e4f2ec; }
+  .fn { background: #efe3d0; font-size: 15px; font-weight: 600; }
+  .op { background: #f6e3d3; color: #b0764a; font-weight: 700; }
+  .eq { background: #e8a87c; color: #fff; font-weight: 700; }
+  #cptBtn.armed { background: #d96f4e; color: #fff; }
+  #cptBtn.armed small { color: #ffe3d6; }
+  .examples { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 16px; }
+  .examples button { height: auto; padding: 9px 14px; font-size: 14px; border-radius: 999px;
+                     background: #fff; border: 1px solid #ead9c2; box-shadow: none; }
+  .help {
+    margin-top: 16px; background: #fffdf8; border: 1px solid #ead9c2; border-radius: 16px;
+    padding: 14px 16px; font-size: 14px; line-height: 1.75; color: #5c5348;
+  }
+  .help b { color: #3d3833; }
+  .help p { margin: 0 0 8px; }
+  .help p:last-child { margin-bottom: 0; }
+  @media (prefers-color-scheme: dark) {
+    body { background: #201c18; color: #efe7da; }
+    .display, .help { background: #2b251f; border-color: #453a2f; }
+    #status, .reg, button small { color: #b3a48f; }
+    .reg { background: #3a3128; } .reg b { color: #efe7da; } .reg.filled { background: #2e4239; }
+    button { background: #38302a; color: #efe7da; box-shadow: none; }
+    .fn { background: #453a2f; } .op { background: #4a382a; color: #eda87e; }
+    .examples button { background: #2b251f; border-color: #453a2f; }
+    .help { color: #d8cbb8; } .help b { color: #efe7da; }
+  }
+</style>
+</head>
+<body>
+<h1>金融计算器<small>五键法 · 和考场机一样按</small></h1>
+
+<div class="display">
+  <div id="status">先输数字，再按 N / I/Y / PV / PMT / FV 存进去；求哪个，就按 CPT 再按那个键。</div>
+  <div id="screen">0</div>
+  <div id="absHint"></div>
+  <div class="regs" id="regs"></div>
+</div>
+
+<div class="row row4">
+  <button class="fn" id="cptBtn">CPT<small>求解</small></button>
+  <button class="fn" id="clrBtn">CLR<small>清五键</small></button>
+  <button class="fn" id="ceBtn">CE<small>清当前</small></button>
+  <button class="fn" id="delBtn">⌫<small>退格</small></button>
+</div>
+
+<div class="row row5" id="tvmRow"></div>
+
+<div class="row row4">
+  <button data-digit="7">7</button><button data-digit="8">8</button><button data-digit="9">9</button>
+  <button class="op" data-op="/">÷</button>
+  <button data-digit="4">4</button><button data-digit="5">5</button><button data-digit="6">6</button>
+  <button class="op" data-op="*">×</button>
+  <button data-digit="1">1</button><button data-digit="2">2</button><button data-digit="3">3</button>
+  <button class="op" data-op="-">−</button>
+  <button id="signBtn">+/−</button><button data-digit="0">0</button><button id="dotBtn">.</button>
+  <button class="op" data-op="+">+</button>
+</div>
+<div class="row" style="grid-template-columns:1fr 1fr;">
+  <button class="fn" id="bgnBtn">期末付款<small>点一下切期初</small></button>
+  <button class="eq" id="eqBtn">=</button>
+</div>
+
+<div class="examples">
+  <button data-example="zero">例：零息债券价</button>
+  <button data-example="coupon">例：息票债券价</button>
+  <button data-example="ytm">例：求到期收益率</button>
+  <button data-example="loan">例：求月供</button>
+</div>
+
+<div class="help">
+  <p><b>五键是什么：</b>N 期数，I/Y 每期利率（%），PV 现值，PMT 每期固定收/付的钱（票息、月供都是它，零息债券 PMT=0），FV 终值（面值）。</p>
+  <p><b>正负号：</b>钱出去记负、钱进来记正。算出的 PV 带负号很正常，<b>债券价格取绝对值</b>。</p>
+  <p><b>月供题：</b>N 填月数，I/Y 填月利率（年利率 ÷ 12）。</p>
+  <p><b>考试列式：</b>公式 → 代入 → 结果，计算器只负责最后出数字。</p>
+</div>
+
+<script>
+"use strict";
+/* ---- 纯计算逻辑（可独立测试）---- */
+function tvmEquation(r, N, PV, PMT, FV, bgn) {
+  if (Math.abs(r) < 1e-12) return PV + PMT * N + FV;
+  var q = Math.pow(1 + r, N);
+  var ann = PMT * (bgn ? (1 + r) : 1) * (q - 1) / r;
+  return PV * q + ann + FV;
+}
+function solveTVM(target, v, bgn) {
+  // v: {N, IY(%), PV, PMT, FV}，缺失的现金流按 0
+  var N = v.N, r = (v.IY == null ? null : v.IY / 100);
+  var PV = v.PV || 0, PMT = v.PMT || 0, FV = v.FV || 0;
+  if (target !== "N" && (N == null)) throw new Error("先存 N（期数）");
+  if (target !== "IY" && r == null) throw new Error("先存 I/Y（每期利率）");
+  if (target === "PV" || target === "FV" || target === "PMT") {
+    if (Math.abs(r) < 1e-12) {
+      if (target === "PV") return -PMT * N - FV;
+      if (target === "FV") return -PV - PMT * N;
+      if (N === 0) throw new Error("N 不能为 0");
+      return -(PV + FV) / N;
+    }
+    var q = Math.pow(1 + r, N);
+    var annFactor = (bgn ? (1 + r) : 1) * (q - 1) / r;
+    if (target === "PV") return -(PMT * annFactor + FV) / q;
+    if (target === "FV") return -(PV * q + PMT * annFactor);
+    return -(PV * q + FV) / annFactor;
+  }
+  if (target === "N") {
+    if (Math.abs(r) < 1e-12) {
+      if (PMT === 0) throw new Error("PMT 为 0 时求不出 N");
+      return -(PV + FV) / PMT;
+    }
+    var pmtEff = PMT * (bgn ? (1 + r) : 1);
+    var denom = PV + pmtEff / r;
+    if (denom === 0) throw new Error("这组数字求不出 N，检查正负号");
+    var qq = (pmtEff / r - FV) / denom;
+    if (qq <= 0) throw new Error("这组数字求不出 N，检查正负号");
+    return Math.log(qq) / Math.log(1 + r);
+  }
+  if (target === "IY") {
+    // 在 (-99.99%, 1000%] 里找变号区间再二分
+    var lo = -0.9999, hi = 10, steps = 4000, prevR = lo, prevF = tvmEquation(lo, N, PV, PMT, FV, bgn);
+    for (var i = 1; i <= steps; i++) {
+      var t = i / steps;
+      var rr = lo + (hi - lo) * t * t; // 靠近 0 处更密
+      var f = tvmEquation(rr, N, PV, PMT, FV, bgn);
+      if (isFinite(f) && isFinite(prevF) && ((prevF <= 0 && f >= 0) || (prevF >= 0 && f <= 0))) {
+        var a = prevR, b = rr, fa = prevF;
+        for (var k = 0; k < 200; k++) {
+          var m = (a + b) / 2, fm = tvmEquation(m, N, PV, PMT, FV, bgn);
+          if ((fa <= 0 && fm <= 0) || (fa >= 0 && fm >= 0)) { a = m; fa = fm; } else { b = m; }
+        }
+        return ((a + b) / 2) * 100;
+      }
+      prevR = rr; prevF = f;
+    }
+    throw new Error("求不出 I/Y，检查 PV/PMT/FV 的正负号");
+  }
+  throw new Error("未知按键");
+}
+
+/* ---- 界面 ---- */
+if (typeof document !== "undefined") {
+  var KEYS = [
+    { id: "N",   label: "N",   sub: "期数" },
+    { id: "IY",  label: "I/Y", sub: "每期利率%" },
+    { id: "PV",  label: "PV",  sub: "现值" },
+    { id: "PMT", label: "PMT", sub: "每期付款" },
+    { id: "FV",  label: "FV",  sub: "终值" }
+  ];
+  var regs = { N: null, IY: null, PV: null, PMT: null, FV: null };
+  var input = "0", entering = false, cptArmed = false, bgn = false;
+  var pendingOp = null, pendingVal = null;
+
+  var screen = document.getElementById("screen");
+  var statusEl = document.getElementById("status");
+  var absHint = document.getElementById("absHint");
+  var regsEl = document.getElementById("regs");
+  var cptBtn = document.getElementById("cptBtn");
+
+  function fmt(x, dec) {
+    if (x == null || !isFinite(x)) return "—";
+    var s = x.toFixed(dec == null ? 2 : dec);
+    if (s.indexOf(".") >= 0) s = s.replace(/0+$/, "").replace(/\.$/, "");
+    return s === "-0" ? "0" : s;
+  }
+  function render() {
+    screen.textContent = input;
+    regsEl.innerHTML = KEYS.map(function (k) {
+      var v = regs[k.id];
+      var dec = k.id === "IY" ? 4 : 2;
+      return '<div class="reg' + (v != null ? " filled" : "") + '">' + k.label +
+             "<b>" + (v == null ? "—" : fmt(v, dec)) + "</b></div>";
+    }).join("");
+    cptBtn.classList.toggle("armed", cptArmed);
+  }
+  function say(msg) { statusEl.textContent = msg; }
+  function currentValue() { var v = parseFloat(input); return isNaN(v) ? 0 : v; }
+
+  var tvmRow = document.getElementById("tvmRow");
+  KEYS.forEach(function (k) {
+    var b = document.createElement("button");
+    b.className = "tvm";
+    b.innerHTML = k.label + "<small>" + k.sub + "</small>";
+    b.addEventListener("click", function () { pressTVM(k); });
+    tvmRow.appendChild(b);
+  });
+
+  function pressTVM(k) {
+    absHint.textContent = "";
+    if (cptArmed) {
+      cptArmed = false;
+      try {
+        var result = solveTVM(k.id, regs, bgn);
+        regs[k.id] = result;
+        input = fmt(result, k.id === "IY" ? 4 : 2);
+        entering = false;
+        say("CPT → " + k.label + " = " + input + (k.id === "IY" ? "%（每期）" : ""));
+        if ((k.id === "PV" || k.id === "PMT" || k.id === "FV") && result < 0) {
+          absHint.textContent = "负号是现金流方向，价格/金额取 " + fmt(Math.abs(result));
+        }
+      } catch (e) {
+        say(e.message);
+      }
+      render();
+      return;
+    }
+    if (entering || pendingOp) {
+      if (pendingOp) applyEquals();
+      regs[k.id] = currentValue();
+      entering = false;
+      say(k.label + " = " + fmt(regs[k.id], k.id === "IY" ? 4 : 2) + " 已存。继续输下一个，或按 CPT 求解。");
+    } else if (regs[k.id] != null) {
+      input = fmt(regs[k.id], k.id === "IY" ? 4 : 2);
+      say(k.label + " 当前是 " + input + "。输新数字再按 " + k.label + " 可以改。");
+    } else {
+      say("先输数字，再按 " + k.label + " 存进去。");
+    }
+    render();
+  }
+
+  document.querySelectorAll("[data-digit]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      absHint.textContent = "";
+      if (!entering) { input = b.dataset.digit; entering = true; }
+      else if (input === "0") input = b.dataset.digit;
+      else if (input === "-0") input = "-" + b.dataset.digit;
+      else if (input.replace("-", "").replace(".", "").length < 12) input += b.dataset.digit;
+      render();
+    });
+  });
+  document.getElementById("dotBtn").addEventListener("click", function () {
+    if (!entering) { input = "0."; entering = true; }
+    else if (input.indexOf(".") < 0) input += ".";
+    render();
+  });
+  document.getElementById("signBtn").addEventListener("click", function () {
+    input = input.charAt(0) === "-" ? input.slice(1) : "-" + input;
+    entering = true;
+    render();
+  });
+  document.getElementById("delBtn").addEventListener("click", function () {
+    if (entering && input.length > 1) input = input.slice(0, -1);
+    else { input = "0"; entering = false; }
+    if (input === "-") input = "0";
+    render();
+  });
+  document.getElementById("ceBtn").addEventListener("click", function () {
+    input = "0"; entering = false; pendingOp = null; pendingVal = null;
+    absHint.textContent = ""; say("当前数字已清，五键里的还在。"); render();
+  });
+  document.getElementById("clrBtn").addEventListener("click", function () {
+    regs = { N: null, IY: null, PV: null, PMT: null, FV: null };
+    input = "0"; entering = false; cptArmed = false; pendingOp = null; pendingVal = null;
+    absHint.textContent = ""; say("五键全清了，重新开始。"); render();
+  });
+  cptBtn.addEventListener("click", function () {
+    cptArmed = !cptArmed;
+    say(cptArmed ? "CPT 已按下，再按要求解的那个键（N / I/Y / PV / PMT / FV）。" : "CPT 取消。");
+    render();
+  });
+  document.getElementById("bgnBtn").addEventListener("click", function () {
+    bgn = !bgn;
+    this.innerHTML = (bgn ? "期初付款" : "期末付款") + "<small>点一下切" + (bgn ? "期末" : "期初") + "</small>";
+    say(bgn ? "已切到期初付款（每期开头付）。" : "已切回期末付款（每期结尾付，债券用这个）。");
+  });
+
+  function applyEquals() {
+    if (!pendingOp) return;
+    var a = pendingVal, b = currentValue(), r;
+    if (pendingOp === "+") r = a + b;
+    else if (pendingOp === "-") r = a - b;
+    else if (pendingOp === "*") r = a * b;
+    else r = b === 0 ? NaN : a / b;
+    pendingOp = null; pendingVal = null;
+    input = isFinite(r) ? fmt(r, 6) : "错误";
+    entering = false;
+  }
+  document.querySelectorAll("[data-op]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      if (pendingOp && entering) applyEquals();
+      pendingVal = currentValue();
+      pendingOp = b.dataset.op;
+      entering = false;
+      say(fmt(pendingVal, 6) + " " + b.textContent + " … 输下一个数，再按 = 或存进五键。");
+      render();
+    });
+  });
+  document.getElementById("eqBtn").addEventListener("click", function () {
+    applyEquals(); render();
+  });
+
+  var EXAMPLES = {
+    zero:   { regs: { N: 5, IY: 6, PV: null, PMT: 0, FV: 1000 }, target: "PV",
+              text: "零息债券：5→N，6→I/Y，0→PMT，1000→FV，CPT→PV。价格取绝对值。" },
+    coupon: { regs: { N: 8, IY: 12.25, PV: null, PMT: 100, FV: 1000 }, target: "PV",
+              text: "息票债券：票息 PMT=1000×10%=100。8→N，12.25→I/Y，100→PMT，1000→FV，CPT→PV。收益率高于票息率，价格低于 1000。" },
+    ytm:    { regs: { N: 5, IY: null, PV: -950, PMT: 100, FV: 1000 }, target: "IY",
+              text: "求到期收益率：价格 950 记负（钱出去）。5→N，−950→PV，100→PMT，1000→FV，CPT→I/Y。" },
+    loan:   { regs: { N: 360, IY: 0.5, PV: 300000, PMT: null, FV: 0 }, target: "PMT",
+              text: "月供：贷 30 万、30 年、年利率 6%。N=360 个月，I/Y=6÷12=0.5（月利率），300000→PV，0→FV，CPT→PMT。负号表示每月还钱。" }
+  };
+  document.querySelectorAll("[data-example]").forEach(function (b) {
+    b.addEventListener("click", function () {
+      var ex = EXAMPLES[b.dataset.example];
+      regs = { N: ex.regs.N, IY: ex.regs.IY, PV: ex.regs.PV, PMT: ex.regs.PMT, FV: ex.regs.FV };
+      bgn = false;
+      document.getElementById("bgnBtn").innerHTML = "期末付款<small>点一下切期初</small>";
+      var key = KEYS.filter(function (k) { return k.id === ex.target; })[0];
+      cptArmed = true;
+      say(ex.text);
+      pressTVM(key);
+      say(ex.text);
+    });
+  });
+
+  render();
+}
+</script>
+</body>
+</html>
